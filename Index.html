@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SolarDome 180° — High-Tech Solar Path & Shading Analyzer (v15.2)</title>
+<style>
+  :root {
+    --bg: #030712;
+    --panel: rgba(9, 17, 34, 0.90);
+    --border: rgba(56, 189, 248, 0.34);
+    --sky: #38bdf8;
+    --gold: #fde047;
+    --emerald: #34d399;
+    --danger: #f87171;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .screen {
+    position: fixed; inset: 0; display: none; flex-direction: column;
+    width: 100%; height: 100%; background: var(--bg);
+  }
+  .screen.active { display: flex; }
+
+  /* START SCREEN */
+  #startScreen {
+    align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(circle at 50% 22%, #0e2a55 0%, #060d1f 52%, #02050c 100%);
+  }
+  .hero-card {
+    width: 100%; max-width: 440px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 22px; padding: 28px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.75), inset 0 1px 0 rgba(125,211,252,0.22);
+    text-align: center; backdrop-filter: blur(12px);
+  }
+  .hero-badge {
+    display: inline-block; padding: 5px 14px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45);
+    color: var(--sky); font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+    margin-bottom: 14px;
+  }
+  .hero-card h1 { font-size: 24px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.01em; }
+  .hero-card p { font-size: 13.5px; color: var(--muted); line-height: 1.5; margin-bottom: 18px; }
+  .gps-box {
+    background: rgba(2, 6, 23, 0.78); border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 12px; padding: 10px 14px; font-size: 12px; color: #7dd3fc;
+    margin-bottom: 18px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .btn-primary {
+    width: 100%; padding: 14px 18px; border: 1px solid #7dd3fc; border-radius: 14px;
+    background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+    font-size: 15px; font-weight: 800; cursor: pointer; margin-bottom: 10px;
+    box-shadow: 0 8px 26px rgba(2, 132, 199, 0.45);
+  }
+  .btn-secondary {
+    width: 100%; padding: 12px 16px; border-radius: 12px;
+    background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #e2e8f0; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+
+  /* CAPTURE SCREEN */
+  #camVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; background: #020617; }
+  #arCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .cap-top-hud {
+    position: relative; z-index: 4; display: flex; justify-content: space-between;
+    align-items: flex-start; gap: 8px; padding: 12px 14px;
+    background: linear-gradient(to bottom, rgba(2, 6, 23, 0.90), transparent);
+  }
+  .hud-pill {
+    background: rgba(2, 6, 23, 0.84); border: 1px solid var(--border);
+    border-radius: 10px; padding: 7px 10px; font-size: 11.5px; font-weight: 700;
+    backdrop-filter: blur(8px);
+  }
+  .hud-pill div + div { margin-top: 3px; color: #cbd5e1; font-weight: 600; }
+  .cap-top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip-btn {
+    padding: 8px 11px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(15, 23, 42, 0.88); color: #f8fafc; font-size: 11.5px;
+    font-weight: 800; cursor: pointer; backdrop-filter: blur(8px);
+  }
+  .chip-btn.active { background: rgba(250, 204, 21, 0.22); border-color: var(--gold); color: var(--gold); }
+
+  .align-center-wrap {
+    position: relative; z-index: 3; flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none; padding-bottom: 120px;
+  }
+  #alignCanvas { width: 150px; height: 150px; }
+  #alignStatusLabel {
+    margin-top: 6px; padding: 4px 12px; border-radius: 999px;
+    background: rgba(2, 6, 23, 0.88); border: 1px solid rgba(148, 163, 184, 0.38);
+    font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; color: #fbbf24;
+  }
+
+  .cap-bottom-dock {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    padding: 10px 14px 16px;
+    background: linear-gradient(to top, rgba(2, 6, 23, 0.96) 72%, rgba(2, 6, 23, 0.0));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #guidePrompt { text-align: center; font-size: 12px; font-weight: 700; color: #e2e8f0; text-shadow: 0 1px 4px #000; }
+  .strip-row { display: flex; align-items: center; gap: 8px; }
+  #sweepStripCanvas {
+    flex: 1; height: 14px; border-radius: 7px; background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+  }
+  #sweepPctText {
+    font-size: 11px; font-weight: 800; color: var(--gold); min-width: 118px; text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  #livePreviewCanvas {
+    width: 100%; height: 46px; border-radius: 8px; background: rgba(9, 18, 36, 0.88);
+    border: 1px solid rgba(125, 211, 252, 0.30);
+  }
+  .shutter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+  .dock-mini-btn {
+    padding: 10px 13px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.9); color: #e2e8f0; font-size: 12px; font-weight: 700;
+    cursor: pointer; min-width: 84px;
+  }
+  #btnShutter {
+    width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff;
+    background: #64748b; cursor: pointer; transition: transform 0.15s, background 0.2s;
+    box-shadow: 0 0 0 4px rgba(2, 6, 23, 0.8);
+  }
+  #btnShutter.ready { background: var(--emerald); box-shadow: 0 0 22px rgba(52, 211, 153, 0.72); }
+  #btnShutter.recording { background: var(--danger); transform: scale(0.94); border-radius: 18px; }
+
+  /* RESULT SCREEN */
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; background: #081022; border-bottom: 1px solid var(--border);
+  }
+  .top-bar h2 { font-size: 15px; font-weight: 800; }
+  .top-bar p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .score-badge {
+    padding: 6px 12px; border-radius: 999px; background: rgba(52, 211, 153, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.5); color: var(--emerald);
+    font-size: 12.5px; font-weight: 800; white-space: nowrap;
+  }
+  .result-canvas-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 12px; overflow: hidden; background: #02050c;
+  }
+  #finalSkyCanvas {
+    max-width: 100%; max-height: 100%; border-radius: 12px;
+    border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0,0,0,0.8);
+  }
+  .action-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    padding: 12px 16px 18px; background: #081022; border-top: 1px solid var(--border);
+  }
+  .act-btn {
+    padding: 12px 10px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35);
+    background: #111f38; color: #f8fafc; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .act-btn.accent { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #38bdf8; }
+  .act-btn.emerald { background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; color: #022c22; }
+
+  /* 3D DOME SCREEN */
+  #dome3dCanvas { flex: 1; width: 100%; height: 100%; touch-action: none; cursor: grab; background: #02050e; }
+  .dome-hud-sub {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 16px; background: rgba(8, 16, 34, 0.94); border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+  }
+  .opacity-ctl { display: flex; align-items: center; gap: 8px; color: #cbd5e1; font-weight: 700; }
+  .opacity-ctl input { width: 92px; accent-color: var(--sky); }
+  .dome-dock {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    padding: 10px 12px 16px; background: #081022; border-top: 1px solid var(--border);
+  }
+  .dome-btn {
+    padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35);
+    background: #111f38; color: #e2e8f0; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .dome-btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--sky); color: var(--sky); }
+
+  /* REPORT MODAL */
+  #reportModal {
+    position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column;
+    background: rgba(2, 6, 23, 0.96); padding: 14px;
+  }
+  #reportModal.active { display: flex; }
+  .rep-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .rep-body { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px 0; }
+  #reportPreviewImg { max-width: 100%; max-height: 100%; border-radius: 10px; border: 1px solid var(--border); }
+  .rep-foot { display: flex; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .rep-foot button { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- 1. START SCREEN -->
+<section id="startScreen" class="screen active">
+  <div class="hero-card">
+    <div class="hero-badge">SOLARDOME 180° • v15.2 PRO</div>
+    <h1>Rooftop Solar Path &amp; Shading Scanner</h1>
+    <p>Circular-locked N–S compass, gap-free tilt panoramic stitching, astronomical irradiance heatmap, and high-gloss 3D glass solar dome.</p>
+    <div class="gps-box" id="gpsStartBox">GPS: Acquiring coordinates...</div>
+    <button class="btn-primary" id="btnStartLive">Start Live Camera &amp; Sensors</button>
+    <button class="btn-secondary" id="btnStartDemo">Launch Rooftop Demo Simulation</button>
+  </div>
+</section>
+
+<!-- 2. CAPTURE SCREEN -->
+<section id="captureScreen" class="screen">
+  <video id="camVideo" autoplay playsinline muted></video>
+  <canvas id="arCanvas"></canvas>
+
+  <div class="cap-top-hud">
+    <div class="hud-pill">
+      <div id="hudAngles">E→W: 90° | N-S Err: 0°</div>
+      <div id="hudLevel">N-S Pitch: 0° | Sens: INIT</div>
+    </div>
+    <div class="cap-top-actions">
+      <button class="chip-btn" id="btnToggleAr">AR Sun Track</button>
+      <button class="chip-btn" id="btnCalibNorth">Zero N-S</button>
+    </div>
+  </div>
+
+  <div class="align-center-wrap" id="alignOverlayWrap">
+    <canvas id="alignCanvas" width="160" height="160"></canvas>
+    <div id="alignStatusLabel">ALIGN N-S &amp; LEVEL</div>
+  </div>
+
+  <div class="cap-bottom-dock" id="captureBottomDock">
+    <div id="guidePrompt">Align N–S &amp; flat level until shutter glows green</div>
+    <div class="strip-row">
+      <canvas id="sweepStripCanvas" width="540" height="20"></canvas>
+      <div id="sweepPctText">90° TILT • 0% FILLED</div>
+    </div>
+    <canvas id="livePreviewCanvas" width="720" height="104"></canvas>
+    <div class="shutter-row">
+      <button class="dock-mini-btn" id="btnResetSweep">Reset</button>
+      <button id="btnShutter" aria-label="Capture Panorama"></button>
+      <button class="dock-mini-btn" id="btnForceFinish">Finish 180°</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. RESULT SCREEN -->
+<section id="resultScreen" class="screen">
+  <div class="top-bar">
+    <div>
+      <h2>180° Astronomical Sky-Map</h2>
+      <p id="resCoords">LAT / LON • Southern Sky Tilt</p>
+    </div>
+    <div class="score-badge" id="resSolarScore">Yield Access: 100%</div>
+  </div>
+  <div class="result-canvas-wrap">
+    <canvas id="finalSkyCanvas" width="1920" height="1080"></canvas>
+  </div>
+  <div class="action-grid">
+    <button class="act-btn" id="btnRetake">↺ Retake Scan</button>
+    <button class="act-btn" id="btnDownloadMap">⬇ Save Sky-Map PNG</button>
+    <button class="act-btn accent" id="btnViewDome">🌐 3D Glass Solar Dome</button>
+    <button class="act-btn emerald" id="btnGenerateReport">📊 Full Solar Report</button>
+  </div>
+</section>
+
+<!-- 4. 3D GLASS SOLAR DOME SCREEN -->
+<section id="dome3dScreen" class="screen">
+  <div class="top-bar">
+    <div>
+      <h2 id="domeCoordLine">LAT: 0.000000° N | LON: 0.000000° E</h2>
+      <p id="domeTiltLine">SUN TRACK TILT: 0.0° SOUTH | PEAK: 8 AM – 5 PM</p>
+    </div>
+    <div class="score-badge" id="domeAccessBadge">100% Access</div>
+  </div>
+  <div class="dome-hud-sub">
+    <span id="domeSatStatus" style="color:#7dd3fc;font-weight:800;">3D SITE HORIZON</span>
+    <label class="opacity-ctl">
+      Glass <input type="range" id="domeOpacitySlider" min="20" max="95" value="65" />
+      <span id="domeOpacityVal">65%</span>
+    </label>
+  </div>
+  <canvas id="dome3dCanvas"></canvas>
+  <div class="dome-dock">
+    <button class="dome-btn" id="btnDomeBack">← Sky-Map</button>
+    <button class="dome-btn active" id="btnDomeOrbit">Orbit</button>
+    <button class="dome-btn" id="btnDomePov">Inside POV</button>
+    <button class="dome-btn active" id="btnDomeFullSky">Sky Glass</button>
+    <button class="dome-btn" id="btnDomeZoomIn">＋</button>
+    <button class="dome-btn" id="btnDomeZoomOut">－</button>
+    <button class="dome-btn" id="btnDomeReset">Reset</button>
+  </div>
+</section>
+
+<!-- 5. REPORT MODAL -->
+<div id="reportModal">
+  <div class="rep-head">
+    <div>
+      <h3 id="repModalTitle" style="font-size:15px;font-weight:800;">SolarDome 180° Engineering Report</h3>
+      <p id="repModalSub" style="font-size:11.5px;color:#94a3b8;">Ready to share or download</p>
+    </div>
+    <button class="chip-btn" id="btnCloseRepTop">✕ Close</button>
+  </div>
+  <div class="rep-body">
+    <img id="reportPreviewImg" alt="Solar Engineering Report" />
+  </div>
+  <div class="rep-foot">
+    <button class="act-btn accent" id="btnShareReport">📤 Share / Export PNG</button>
+    <button class="act-btn emerald" id="btnDownloadReportFile">⬇ Download PNG</button>
+    <button class="act-btn" id="btnCloseRepBot">Done</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =========================================================================
+     CORE CONSTANTS & STATE
+     ========================================================================= */
+  const PANO_W = 1920;
+  const PANO_H = 1080;
+  const BINS = 180;
+
+  const rawCanvas = document.createElement('canvas');
+  rawCanvas.width = PANO_W; rawCanvas.height = PANO_H;
+  const rawCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+
+  const slitCanvas = document.createElement('canvas');
+  slitCanvas.width = 72; slitCanvas.height = Math.round(PANO_H * 1.18);
+  const slitCtx = slitCanvas.getContext('2d', { willReadFrequently: true });
+
+  const finalCanvas = document.getElementById('finalSkyCanvas');
+  const finalCtx = finalCanvas.getContext('2d');
+
+  const livePrevCanvas = document.getElementById('livePreviewCanvas');
+  const livePrevCtx = livePrevCanvas.getContext('2d');
+
+  const arCanvas = document.getElementById('arCanvas');
+  const arCtx = arCanvas.getContext('2d');
+
+  const captureScreen = document.getElementById('captureScreen');
+
+  const state = {
+    lat: 13.0827,
+    lon: 80.2707,
+    gpsStatus: 'DEFAULT CHENNAI',
+    hasCam: false,
+    simMode: false,
+    arMode: false,
+    isCapturing: false,
+    isAligned: false,
+    sensorSource: 'none',
+    hasAbsoluteSensor: false,
+    headingOffsetDeg: 0,
+    rawHeadingDeg: 0,
+    smoothSin: 0,
+    smoothCos: 1,
+    ewTiltDeg: 90,
+    smoothEwTilt: 90,
+    nsCrossTiltDeg: 0,
+    smoothNsCross: 0,
+    nsErrorDeg: 0,
+    smoothNsError: 0,
+    binsFilled: new Uint8Array(BINS),
+    lastCapturedBin: -1,
+    lastEdgeStripLuma: null,
+    rawCanvas, slitCanvas, finalCanvas,
+    lastScanDate: new Date(),
+    lastOpenPct: 100,
+    lastReportCanvas: null,
+    lastReportFilename: '',
+    videoTrack: null
+  };
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function fillStrokeRoundRect(ctx, x, y, w, h, r, fill, stroke, lw = 1.5) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function resetCaptureBuffers() {
+    state.isCapturing = false;
+    state.binsFilled.fill(0);
+    state.lastCapturedBin = -1;
+    state.lastEdgeStripLuma = null;
+    rawCtx.clearRect(0, 0, PANO_W, PANO_H);
+    livePrevCtx.clearRect(0, 0, 720, 104);
+    unlockCameraExposure();
+    updateShutterUI();
+  }
+
+  /* =========================================================================
+     GPS GEOLOCATION
+     ========================================================================= */
+  if ('geolocation' in navigator) {
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        state.lat = pos.coords.latitude;
+        state.lon = pos.coords.longitude;
+        state.gpsStatus = `GPS ±${Math.round(pos.coords.accuracy)}m`;
+        document.getElementById('gpsStartBox').textContent =
+          `GPS LOCKED: ${state.lat.toFixed(5)}°, ${state.lon.toFixed(5)}° (${state.gpsStatus})`;
+      },
+      () => {
+        document.getElementById('gpsStartBox').textContent =
+          `GPS FALLBACK: ${state.lat.toFixed(5)}°, ${state.lon.toFixed(5)}° (Chennai Default)`;
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  /* =========================================================================
+     CAMERA & EXPOSURE/WB LOCK
+     ========================================================================= */
+  async function startLiveCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      const video = document.getElementById('camVideo');
+      video.srcObject = stream;
+      state.hasCam = true;
+      state.videoTrack = stream.getVideoTracks()[0] || null;
+    } catch (_) {
+      state.hasCam = false;
+      state.simMode = true;
+    }
+  }
+
+  function lockCameraExposure() {
+    if (!state.videoTrack || !state.videoTrack.getCapabilities) return;
+    try {
+      const caps = state.videoTrack.getCapabilities();
+      const adv = {};
+      if (caps.exposureMode && caps.exposureMode.includes('manual')) adv.exposureMode = 'manual';
+      if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) adv.whiteBalanceMode = 'manual';
+      if (Object.keys(adv).length) state.videoTrack.applyConstraints({ advanced: [adv] }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function unlockCameraExposure() {
+    if (!state.videoTrack || !state.videoTrack.getCapabilities) return;
+    try {
+      const caps = state.videoTrack.getCapabilities();
+      const adv = {};
+      if (caps.exposureMode && caps.exposureMode.includes('continuous')) adv.exposureMode = 'continuous';
+      if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('continuous')) adv.whiteBalanceMode = 'continuous';
+      if (Object.keys(adv).length) state.videoTrack.applyConstraints({ advanced: [adv] }).catch(() => {});
+    } catch (_) {}
+  }
+
+  /* =========================================================================
+     ROCK-SOLID N–S COMPASS & TILT SENSORS (SINGLE SOURCE + CIRCULAR EMA)
+     ========================================================================= */
+  function wrap180(deg) {
+    return ((deg + 180) % 360 + 360) % 360 - 180;
+  }
+
+  function handleOrientationEvent(e, isAbsolute) {
+    if (e.beta == null || e.gamma == null) return;
+
+    // Prevent dual-listener fighting: once an absolute event arrives, ignore relative events
+    if (isAbsolute) {
+      state.hasAbsoluteSensor = true;
+      state.sensorSource = 'absolute';
+    } else if (state.hasAbsoluteSensor) {
+      return;
+    } else {
+      state.sensorSource = 'relative';
+    }
+
+    // Extract magnetic/true heading
+    let rawH = 0;
+    if (typeof e.webkitCompassHeading === 'number') {
+      rawH = e.webkitCompassHeading;
+      state.hasAbsoluteSensor = true;
+      state.sensorSource = 'absolute';
+    } else if (typeof e.alpha === 'number') {
+      rawH = (360 - e.alpha) % 360;
+    }
+
+    // Circular vector EMA smoothing so 359° -> 0° never jumps
+    const hRad = (rawH * Math.PI) / 180;
+    const hAlpha = 0.14;
+    state.smoothSin += hAlpha * (Math.sin(hRad) - state.smoothSin);
+    state.smoothCos += hAlpha * (Math.cos(hRad) - state.smoothCos);
+    const smoothHeading = ((Math.atan2(state.smoothSin, state.smoothCos) * 180) / Math.PI + 360) % 360;
+    state.rawHeadingDeg = smoothHeading;
+
+    // N-S alignment error with 1.5° deadband
+    const err = wrap180(smoothHeading - state.headingOffsetDeg);
+    state.nsErrorDeg = Math.abs(err) < 1.5 ? 0 : err;
+    state.smoothNsError += 0.16 * (state.nsErrorDeg - state.smoothNsError);
+
+    // Smooth East-to-West tilt (0° East -> 90° Zenith -> 180° West)
+    const rawEw = Math.max(0, Math.min(180, 90 + e.gamma));
+    const rawNsCross = Math.max(-90, Math.min(90, e.beta));
+    state.ewTiltDeg = rawEw;
+    state.nsCrossTiltDeg = rawNsCross;
+    state.smoothEwTilt += 0.28 * (rawEw - state.smoothEwTilt);
+    state.smoothNsCross += 0.18 * (rawNsCross - state.smoothNsCross);
+
+    state.isAligned =
+      Math.abs(state.smoothNsError) <= 12 &&
+      Math.abs(state.smoothNsCross) <= 12 &&
+      Math.abs(state.smoothEwTilt - 90) <= 18;
+  }
+
+  async function initSensors() {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+    }
+    window.addEventListener('deviceorientationabsolute', e => handleOrientationEvent(e, true), true);
+    setTimeout(() => {
+      if (!state.hasAbsoluteSensor) {
+        window.addEventListener('deviceorientation', e => handleOrientationEvent(e, Boolean(e.absolute)), true);
+      }
+    }, 600);
+
+    let dragging = false, lastX = 0, lastY = 0;
+    captureScreen.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!dragging || !captureScreen.classList.contains('active')) return;
+      if (state.sensorSource === 'none') state.sensorSource = 'touch';
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      state.smoothEwTilt = Math.max(0, Math.min(180, state.smoothEwTilt + dx * 0.35));
+      state.ewTiltDeg = state.smoothEwTilt;
+      state.smoothNsCross = Math.max(-45, Math.min(45, state.smoothNsCross + dy * 0.25));
+      state.nsCrossTiltDeg = state.smoothNsCross;
+      state.isAligned = true;
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+  }
+
+  document.getElementById('btnStartLive').addEventListener('click', async () => {
+    state.simMode = false;
+    await initSensors();
+    await startLiveCamera();
+    resetCaptureBuffers();
+    showScreen('captureScreen');
+    requestAnimationFrame(mainCaptureLoop);
+  });
+
+  document.getElementById('btnStartDemo').addEventListener('click', () => {
+    state.simMode = true;
+    state.hasCam = false;
+    state.isAligned = true;
+    state.sensorSource = 'touch';
+    resetCaptureBuffers();
+    showScreen('captureScreen');
+    requestAnimationFrame(mainCaptureLoop);
+  });
+
+  document.getElementById('btnCalibNorth').addEventListener('click', () => {
+    state.headingOffsetDeg = state.rawHeadingDeg;
+    state.smoothNsError = 0;
+    state.nsErrorDeg = 0;
+  });
+
+  /* =========================================================================
+     AR LIVE SUN TRACK OVERLAY
+     ========================================================================= */
+  function setArSunTrackMode(enabled) {
+    state.arMode = enabled;
+    document.getElementById('btnToggleAr').classList.toggle('active', enabled);
+    document.getElementById('alignOverlayWrap').style.display = enabled ? 'none' : 'flex';
+    document.getElementById('captureBottomDock').style.display = enabled ? 'none' : 'flex';
+    if (!enabled) arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
+  }
+
+  document.getElementById('btnToggleAr').addEventListener('click', () => setArSunTrackMode(!state.arMode));
+
+  function drawArSunTrackOverlay(ctx, W, H) {
+    const camAz = ((state.rawHeadingDeg % 360) + 360) % 360;
+    const camEl = Math.max(-15, Math.min(90, 90 - Math.abs(state.smoothNsCross)));
+    const fovH = 64, fovV = 48;
+
+    const projectAr = (az, el) => {
+      const dAz = wrap180(az - camAz);
+      const dEl = el - camEl;
+      if (Math.abs(dAz) > fovH * 0.75 || Math.abs(dEl) > fovV * 0.75) return null;
+      return { x: W * 0.5 + (dAz / fovH) * W, y: H * 0.46 - (dEl / fovV) * H };
+    };
+
+    const declBands = [23.44, 15.0, 0.0, -15.0, -23.44];
+    for (let bi = 0; bi < declBands.length - 1; bi++) {
+      for (let h = 6; h < 18; h++) {
+        const s00 = getSolarAngles(state.lat, declBands[bi], h);
+        const s10 = getSolarAngles(state.lat, declBands[bi], h + 1);
+        const s11 = getSolarAngles(state.lat, declBands[bi + 1], h + 1);
+        const s01 = getSolarAngles(state.lat, declBands[bi + 1], h);
+        if (s00.el <= 0 && s11.el <= 0) continue;
+
+        const p00 = projectAr(s00.az, Math.max(0, s00.el));
+        const p10 = projectAr(s10.az, Math.max(0, s10.el));
+        const p11 = projectAr(s11.az, Math.max(0, s11.el));
+        const p01 = projectAr(s01.az, Math.max(0, s01.el));
+        if (!p00 || !p10 || !p11 || !p01) continue;
+
+        const isProd = h >= 8 && h < 17;
+        const altTone = (bi + h) % 2 === 0;
+        ctx.beginPath();
+        ctx.moveTo(p00.x, p00.y); ctx.lineTo(p10.x, p10.y);
+        ctx.lineTo(p11.x, p11.y); ctx.lineTo(p01.x, p01.y);
+        ctx.closePath();
+        ctx.fillStyle = isProd
+          ? (altTone ? 'rgba(253, 224, 71, 0.24)' : 'rgba(56, 189, 248, 0.20)')
+          : 'rgba(148, 163, 184, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    const now = new Date();
+    const ephem = getSolarEphemeris(now);
+    const solarHr = getLocalSolarHour(now, state.lon, ephem.eqTimeMin);
+    const liveSun = getSolarAngles(state.lat, ephem.declDeg, solarHr);
+    if (liveSun.el > 0) {
+      const sp = projectAr(liveSun.az, liveSun.el);
+      if (sp) {
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.32)'; ctx.fill();
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+    }
+
+    drawPillTag(ctx, `AR LIVE SUN TRACK • AZ ${Math.round(camAz)}°`, W * 0.5, H - 38, '#fde047', 'rgba(2, 6, 23, 0.92)', 'rgba(253, 224, 71, 0.75)', 28, 12);
+  }
+
+  /* =========================================================================
+     ANALOG COMPASS + BUBBLE LEVEL
+     ========================================================================= */
+  const alignCanvas = document.getElementById('alignCanvas');
+  const aCtx = alignCanvas.getContext('2d');
+
+  function drawAnalogAlignmentMeter() {
+    const W = alignCanvas.width, H = alignCanvas.height, cx = W / 2, cy = H / 2, r = W * 0.42;
+    aCtx.clearRect(0, 0, W, H);
+
+    aCtx.beginPath(); aCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    aCtx.fillStyle = 'rgba(2, 6, 23, 0.80)'; aCtx.fill();
+    aCtx.lineWidth = 2.5;
+    aCtx.strokeStyle = state.isAligned ? '#34d399' : 'rgba(56, 189, 248, 0.6)';
+    aCtx.stroke();
+
+    aCtx.beginPath(); aCtx.arc(cx, cy, r * 0.32, 0, Math.PI * 2);
+    aCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; aCtx.lineWidth = 1.2; aCtx.stroke();
+
+    aCtx.font = '800 12px sans-serif'; aCtx.textAlign = 'center'; aCtx.textBaseline = 'middle';
+    aCtx.fillStyle = '#f87171'; aCtx.fillText('N', cx, cy - r + 17);
+    aCtx.fillStyle = '#38bdf8'; aCtx.fillText('S', cx, cy + r - 17);
+    aCtx.fillStyle = '#94a3b8'; aCtx.fillText('E', cx + r - 17, cy);
+    aCtx.fillStyle = '#94a3b8'; aCtx.fillText('W', cx - r + 17, cy);
+
+    aCtx.save();
+    aCtx.translate(cx, cy);
+    aCtx.rotate((state.smoothNsError * Math.PI) / 180);
+    aCtx.beginPath(); aCtx.moveTo(0, -r * 0.68); aCtx.lineTo(6.5, 0); aCtx.lineTo(-6.5, 0); aCtx.closePath();
+    aCtx.fillStyle = '#ef4444'; aCtx.fill();
+    aCtx.beginPath(); aCtx.moveTo(0, r * 0.68); aCtx.lineTo(6.5, 0); aCtx.lineTo(-6.5, 0); aCtx.closePath();
+    aCtx.fillStyle = '#38bdf8'; aCtx.fill();
+    aCtx.restore();
+
+    const bx = cx + Math.max(-r * 0.6, Math.min(r * 0.6, ((state.smoothEwTilt - 90) / 45) * r * 0.55));
+    const by = cy + Math.max(-r * 0.6, Math.min(r * 0.6, (state.smoothNsCross / 45) * r * 0.55));
+    aCtx.beginPath(); aCtx.arc(bx, by, 12, 0, Math.PI * 2);
+    aCtx.fillStyle = state.isAligned ? 'rgba(52, 211, 153, 0.88)' : 'rgba(251, 191, 36, 0.88)';
+    aCtx.fill();
+    aCtx.strokeStyle = '#ffffff'; aCtx.lineWidth = 2; aCtx.stroke();
+
+    const lbl = document.getElementById('alignStatusLabel');
+    if (state.isCapturing) { lbl.textContent = 'CAPTURING 0°→180°'; lbl.style.color = '#f87171'; }
+    else if (state.isAligned) { lbl.textContent = 'READY • TAP SHUTTER'; lbl.style.color = '#34d399'; }
+    else { lbl.textContent = 'ALIGN N-S & LEVEL'; lbl.style.color = '#fbbf24'; }
+  }
+
+  /* =========================================================================
+     SWEEP PROGRESS BAR & SHUTTER
+     ========================================================================= */
+  const sweepCanvas = document.getElementById('sweepStripCanvas');
+  const sCtx = sweepCanvas.getContext('2d');
+
+  function drawSweepStripAndPreview() {
+    const W = sweepCanvas.width, H = sweepCanvas.height;
+    sCtx.clearRect(0, 0, W, H);
+    const binW = W / BINS;
+    let filledCount = 0;
+    for (let i = 0; i < BINS; i++) {
+      if (state.binsFilled[i]) {
+        filledCount++;
+        sCtx.fillStyle = '#34d399';
+        sCtx.fillRect(i * binW, 0, binW + 0.6, H);
+      } else if (state.isCapturing) {
+        sCtx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+        sCtx.fillRect(i * binW, 0, binW + 0.5, H);
+      }
+    }
+    sCtx.fillStyle = 'rgba(255,255,255,0.65)';
+    sCtx.fillRect(W * 0.5 - 1, 0, 2, H);
+    const clampedDeg = Math.max(0, Math.min(180, state.smoothEwTilt));
+    sCtx.fillStyle = '#fbbf24';
+    sCtx.fillRect((clampedDeg / 180) * W - 3, 0, 6, H);
+
+    livePrevCtx.clearRect(0, 0, 720, 104);
+    livePrevCtx.drawImage(state.rawCanvas, 0, 0, 720, 104);
+
+    const pct = Math.round((filledCount / BINS) * 100);
+    document.getElementById('sweepPctText').textContent = `${Math.round(clampedDeg)}° TILT • ${pct}% FILLED`;
+  }
+
+  const btnShutter = document.getElementById('btnShutter');
+  function updateShutterUI() {
+    btnShutter.classList.remove('ready', 'recording');
+    if (state.isCapturing) btnShutter.classList.add('recording');
+    else if (state.isAligned) btnShutter.classList.add('ready');
+  }
+
+  btnShutter.addEventListener('click', () => {
+    if (!state.isCapturing) {
+      state.binsFilled.fill(0);
+      state.lastCapturedBin = -1;
+      state.lastEdgeStripLuma = null;
+      rawCtx.clearRect(0, 0, PANO_W, PANO_H);
+      state.isCapturing = true;
+      lockCameraExposure();
+      document.getElementById('guidePrompt').textContent = 'Sweep steadily 0° East → 180° West (auto gap-fill active)';
+      if (state.simMode) runSimulatedSweep();
+    } else {
+      state.isCapturing = false;
+      unlockCameraExposure();
+      buildScientificSkyMap();
+    }
+    updateShutterUI();
+  });
+
+  document.getElementById('btnResetSweep').addEventListener('click', () => {
+    resetCaptureBuffers();
+    document.getElementById('guidePrompt').textContent = 'Align N–S & flat level until shutter glows green';
+  });
+
+  document.getElementById('btnForceFinish').addEventListener('click', () => {
+    if (state.simMode && countFilledBins() === 0) paintDemoPanorama();
+    state.isCapturing = false;
+    unlockCameraExposure();
+    updateShutterUI();
+    buildScientificSkyMap();
+  });
+
+  function countFilledBins() {
+    let c = 0; for (let i = 0; i < BINS; i++) if (state.binsFilled[i]) c++; return c;
+  }
+
+  /* =========================================================================
+     GAP-FREE SEAMLESS TILT PANORAMA ENGINE
+     ========================================================================= */
+  function extractCenterColumnLuma(ctx, w, h) {
+    const colX = Math.floor(w * 0.5);
+    const img = ctx.getImageData(colX, 0, 1, h).data;
+    const luma = new Float32Array(h);
+    for (let y = 0; y < h; y++) {
+      const i = y * 4;
+      luma[y] = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+    }
+    return luma;
+  }
+
+  function findVerticalSeamOffsetPx(prevLuma, currLuma, h) {
+    if (!prevLuma || prevLuma.length !== h) return 0;
+    const maxShift = 16, margin = 48;
+    let bestShift = 0, bestErr = Infinity;
+    for (let dy = -maxShift; dy <= maxShift; dy++) {
+      let sad = 0, count = 0;
+      for (let y = margin; y < h - margin; y += 2) {
+        const py = y - dy;
+        if (py < 0 || py >= h) continue;
+        sad += Math.abs(prevLuma[py] - currLuma[y]);
+        count++;
+      }
+      const avgErr = count > 0 ? sad / count : Infinity;
+      const score = avgErr + Math.abs(dy) * 0.10;
+      if (score < bestErr) { bestErr = score; bestShift = dy; }
+    }
+    return bestErr < 28 ? bestShift : 0;
+  }
+
+  function stampSeamlessSlitAtBin(video, vw, vh, binDeg, nsCrossTiltDeg, nsErrorDeg) {
+    const slitCoverageDeg = 6.2;
+    const slitPxW = Math.max(28, Math.round((slitCoverageDeg / 180) * PANO_W));
+    const slitPxH = Math.round(PANO_H * 1.18);
+
+    if (state.slitCanvas.width !== slitPxW || state.slitCanvas.height !== slitPxH) {
+      state.slitCanvas.width = slitPxW;
+      state.slitCanvas.height = slitPxH;
+    }
+
+    const srcCropW = Math.max(10, vw * 0.068);
+    const srcCropX = (vw - srcCropW) * 0.5;
+
+    slitCtx.save();
+    slitCtx.clearRect(0, 0, slitPxW, slitPxH);
+    slitCtx.globalCompositeOperation = 'source-over';
+    slitCtx.scale(-1, 1);
+    slitCtx.drawImage(video, srcCropX, 0, srcCropW, vh, -slitPxW, 0, slitPxW, slitPxH);
+    slitCtx.restore();
+
+    const currLuma = extractCenterColumnLuma(slitCtx, slitPxW, slitPxH);
+    const seamSnapY = (state.lastCapturedBin >= 0 && Math.abs(binDeg - state.lastCapturedBin) <= 5)
+      ? findVerticalSeamOffsetPx(state.lastEdgeStripLuma, currLuma, slitPxH)
+      : 0;
+    state.lastEdgeStripLuma = currLuma;
+    state.lastCapturedBin = binDeg;
+
+    slitCtx.save();
+    slitCtx.globalCompositeOperation = 'destination-in';
+    const featherGrad = slitCtx.createLinearGradient(0, 0, slitPxW, 0);
+    featherGrad.addColorStop(0.00, 'rgba(0,0,0,0)');
+    featherGrad.addColorStop(0.24, 'rgba(0,0,0,0.88)');
+    featherGrad.addColorStop(0.50, 'rgba(0,0,0,1)');
+    featherGrad.addColorStop(0.76, 'rgba(0,0,0,0.88)');
+    featherGrad.addColorStop(1.00, 'rgba(0,0,0,0)');
+    slitCtx.fillStyle = featherGrad;
+    slitCtx.fillRect(0, 0, slitPxW, slitPxH);
+    slitCtx.restore();
+
+    const xCenter = ((binDeg + 0.5) / 180) * PANO_W;
+    const yShiftPx = Math.round((nsCrossTiltDeg / 96) * PANO_H) + seamSnapY;
+    const rollRad = (-nsErrorDeg * 0.25 * Math.PI) / 180;
+
+    rawCtx.save();
+    rawCtx.translate(xCenter, PANO_H / 2 + yShiftPx);
+    rawCtx.rotate(rollRad);
+    rawCtx.drawImage(state.slitCanvas, -slitPxW / 2, -slitPxH / 2);
+    rawCtx.restore();
+  }
+
+  function fillAnyMissedPanoramaSeams() {
+    const gapCanvas = document.createElement('canvas');
+    gapCanvas.width = PANO_W; gapCanvas.height = PANO_H;
+    const gCtx = gapCanvas.getContext('2d');
+    gCtx.drawImage(state.rawCanvas, 0, 0);
+
+    const binPx = PANO_W / BINS;
+    for (let b = 1; b < BINS - 1; b++) {
+      if (!state.binsFilled[b]) {
+        let leftB = b - 1; while (leftB >= 0 && !state.binsFilled[leftB]) leftB--;
+        let rightB = b + 1; while (rightB < BINS && !state.binsFilled[rightB]) rightB++;
+        if (leftB >= 0 && rightB < BINS) {
+          const t = (b - leftB) / (rightB - leftB);
+          const dx = b * binPx;
+          rawCtx.save();
+          rawCtx.globalAlpha = 1 - t;
+          rawCtx.drawImage(gapCanvas, leftB * binPx, 0, binPx, PANO_H, dx, 0, binPx + 1, PANO_H);
+          rawCtx.globalAlpha = t;
+          rawCtx.drawImage(gapCanvas, rightB * binPx, 0, binPx, PANO_H, dx, 0, binPx + 1, PANO_H);
+          rawCtx.restore();
+          state.binsFilled[b] = 1;
+        }
+      }
+    }
+  }
+
+  function mainCaptureLoop() {
+    if (captureScreen.classList.contains('active')) {
+      if (state.arMode) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = arCanvas.clientWidth || window.innerWidth;
+        const H = arCanvas.clientHeight || window.innerHeight;
+        if (arCanvas.width !== Math.round(W * dpr) || arCanvas.height !== Math.round(H * dpr)) {
+          arCanvas.width = Math.round(W * dpr); arCanvas.height = Math.round(H * dpr);
+        }
+        arCtx.save(); arCtx.scale(dpr, dpr); arCtx.clearRect(0, 0, W, H);
+        drawArSunTrackOverlay(arCtx, W, H);
+        arCtx.restore();
+      } else {
+        const sensTag = state.sensorSource === 'absolute' ? 'ABS' : (state.sensorSource === 'relative' ? 'REL' : 'TOUCH');
+        document.getElementById('hudAngles').textContent = `E→W: ${Math.round(state.smoothEwTilt)}° | N-S Err: ${Math.round(state.smoothNsError)}°`;
+        document.getElementById('hudLevel').textContent = `N-S Pitch: ${Math.round(state.smoothNsCross)}° | Sens: ${sensTag}`;
+
+        drawAnalogAlignmentMeter();
+        if (!state.isCapturing) updateShutterUI();
+
+        if (state.isCapturing && state.hasCam) {
+          const theta = state.smoothEwTilt;
+          if (theta >= 0 && theta <= 180) {
+            const video = document.getElementById('camVideo');
+            if (video.readyState >= 2) {
+              const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+              const targetBin = Math.max(0, Math.min(BINS - 1, Math.floor(theta)));
+
+              // Interpolate EVERY intermediate bin if the sweep jumped fast so objects never break
+              if (state.lastCapturedBin >= 0 && Math.abs(targetBin - state.lastCapturedBin) > 1 && Math.abs(targetBin - state.lastCapturedBin) <= 8) {
+                const step = targetBin > state.lastCapturedBin ? 1 : -1;
+                for (let b = state.lastCapturedBin + step; b !== targetBin; b += step) {
+                  if (!state.binsFilled[b]) {
+                    stampSeamlessSlitAtBin(video, vw, vh, b, state.smoothNsCross, state.smoothNsError);
+                    state.binsFilled[b] = 1;
+                  }
+                }
+              }
+
+              if (!state.binsFilled[targetBin]) {
+                stampSeamlessSlitAtBin(video, vw, vh, targetBin, state.smoothNsCross, state.smoothNsError);
+                state.binsFilled[targetBin] = 1;
+              }
+
+              if (countFilledBins() >= Math.floor(BINS * 0.96)) {
+                state.isCapturing = false;
+                unlockCameraExposure();
+                updateShutterUI();
+                buildScientificSkyMap();
+              }
+            }
+          }
+        }
+        drawSweepStripAndPreview();
+      }
+    }
+    requestAnimationFrame(mainCaptureLoop);
+  }
+
+  /* =========================================================================
+     REALISTIC ROOFTOP DEMO PANORAMA
+     ========================================================================= */
+  function paintDemoPanorama() {
+    const g = rawCtx.createLinearGradient(0, 0, 0, PANO_H);
+    g.addColorStop(0.0, '#1e40af'); g.addColorStop(0.45, '#3b82f6');
+    g.addColorStop(0.75, '#7dd3fc'); g.addColorStop(1.0, '#bae6fd');
+    rawCtx.fillStyle = g; rawCtx.fillRect(0, 0, PANO_W, PANO_H);
+
+    rawCtx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+    [[680, 520, 220, 32], [1020, 580, 290, 28], [1290, 490, 190, 26]].forEach(([x, y, rx, ry]) => {
+      rawCtx.beginPath(); rawCtx.ellipse(x, y, rx, ry, -0.04, 0, Math.PI * 2); rawCtx.fill();
+    });
+
+    rawCtx.save();
+    rawCtx.fillStyle = '#334155';
+    rawCtx.beginPath(); rawCtx.moveTo(110, PANO_H); rawCtx.lineTo(255, 340);
+    rawCtx.lineTo(590, 450); rawCtx.lineTo(465, PANO_H); rawCtx.closePath(); rawCtx.fill();
+    rawCtx.fillStyle = '#64748b';
+    for (let row = 0; row < 15; row++) {
+      for (let col = 0; col < 5; col++) {
+        rawCtx.fillRect(260 + col * 54 - row * 8, 395 + row * 40 + col * 13, 30, 20);
+      }
+    }
+    rawCtx.restore();
+
+    rawCtx.fillStyle = '#14532d';
+    for (let x = 1510; x < 1920; x += 26) {
+      const topY = 300 + 120 * Math.sin((x - 1510) * 0.012) + 40 * Math.cos(x * 0.06);
+      rawCtx.beginPath(); rawCtx.arc(x, topY + 90, 76, 0, Math.PI * 2); rawCtx.fill();
+      rawCtx.fillRect(x - 16, topY + 90, 32, PANO_H);
+    }
+    state.binsFilled.fill(1);
+  }
+
+  function runSimulatedSweep() {
+    paintDemoPanorama();
+    state.binsFilled.fill(0);
+    let deg = 0;
+    const timer = setInterval(() => {
+      if (!state.isCapturing) { clearInterval(timer); return; }
+      state.ewTiltDeg = deg; state.smoothEwTilt = deg;
+      for (let b = Math.max(0, deg - 6); b <= Math.min(BINS - 1, deg + 6); b++) state.binsFilled[b] = 1;
+      deg += 5;
+      if (deg > 180) {
+        clearInterval(timer); state.isCapturing = false;
+        updateShutterUI(); buildScientificSkyMap();
+      }
+    }, 45);
+  }
+
+  /* =========================================================================
+     ASTRONOMICAL SOLAR PROJECTION & HEATMAP
+     ========================================================================= */
+  function getSolarEphemeris(dateObj) {
+    const startOfYear = new Date(Date.UTC(dateObj.getUTCFullYear(), 0, 1));
+    const dayOfYear = Math.floor((dateObj - startOfYear) / 86400000) + 1;
+    const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (dateObj.getUTCHours() - 12) / 24);
+    const declRad = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+      - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+      - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+    const eqTimeMin = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+      - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+    return { declDeg: (declRad * 180) / Math.PI, eqTimeMin, dayOfYear };
+  }
+
+  function getLocalSolarHour(dateObj, lonDeg, eqTimeMin) {
+    const utcHours = dateObj.getUTCHours() + dateObj.getUTCMinutes() / 60 + dateObj.getUTCSeconds() / 3600;
+    return (utcHours + lonDeg / 15 + eqTimeMin / 60 + 24) % 24;
+  }
+
+  function getSolarAngles(latDeg, declDeg, solarHour) {
+    const rad = Math.PI / 180, phi = latDeg * rad, delta = declDeg * rad, omega = (solarHour - 12) * 15 * rad;
+    const sinEl = Math.sin(phi) * Math.sin(delta) + Math.cos(phi) * Math.cos(delta) * Math.cos(omega);
+    const el = Math.asin(Math.max(-1, Math.min(1, sinEl)));
+    const cosAz = (Math.sin(delta) - Math.sin(el) * Math.sin(phi)) / (Math.cos(el) * Math.cos(phi) + 1e-6);
+    let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) / rad;
+    if (omega > 0) az = 360 - az;
+    return { az, el: el / rad };
+  }
+
+  function projectSolarPointToSky(azDeg, elDeg) {
+    const az = (azDeg * Math.PI) / 180, el = (elDeg * Math.PI) / 180;
+    const vx = Math.cos(el) * Math.sin(az), vy = Math.cos(el) * Math.cos(az), vz = Math.sin(el);
+    const thetaEW = (Math.atan2(vz, vx) * 180) / Math.PI;
+    const thetaNS = (Math.asin(Math.max(-1, Math.min(1, vy))) * 180) / Math.PI;
+    return { px: (thetaEW / 180) * PANO_W, py: PANO_H * 0.5 - (thetaNS / 96) * PANO_H, thetaEW, thetaNS };
+  }
+
+  function getIrradianceCellStyle(latDeg, declDeg, solarHour) {
+    const s = getSolarAngles(latDeg, declDeg, solarHour);
+    if (s.el <= 0) return { intensity: 0, fill: 'rgba(30, 58, 138, 0.06)' };
+    const sinEl = Math.sin((s.el * Math.PI) / 180);
+    const inProdWindow = solarHour >= 8 && solarHour <= 17;
+    const intensity = Math.max(0, Math.min(1, Math.pow(sinEl, 0.75) * (inProdWindow ? 1.0 : 0.45)));
+    let r, g, b, alpha;
+    if (!inProdWindow) { r = 56; g = 189; b = 248; alpha = 0.07 + intensity * 0.08; }
+    else if (intensity < 0.55) {
+      const t = intensity / 0.55;
+      r = Math.round(52 + t * 199); g = Math.round(211 - t * 20); b = Math.round(153 - t * 117);
+      alpha = 0.11 + t * 0.07;
+    } else {
+      const t = (intensity - 0.55) / 0.45;
+      r = Math.round(251 - t * 2); g = Math.round(191 - t * 76); b = Math.round(36 - t * 14);
+      alpha = 0.18 + t * 0.09;
+    }
+    return { intensity, inProdWindow, fill: `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})` };
+  }
+
+  function classifySkyPixel(R, G, B) {
+    const maxC = Math.max(R, G, B), minC = Math.min(R, G, B);
+    const lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+    const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+    if ((lum > 0.36 && B >= R * 0.84 && B >= G * 0.78) || (lum >= 0.44 && sat <= 0.24)) return { blocked: false, type: 'CLEAR' };
+    if (G > R * 1.06 && G > B * 1.12 && lum < 0.55) return { blocked: true, type: 'TREE' };
+    return { blocked: true, type: 'BUILDING' };
+  }
+
+  function drawPillTag(ctx, text, cx, cy, textColor, bgColor = 'rgba(2, 6, 23, 0.94)', borderColor = 'rgba(253, 224, 71, 0.75)', heightPx = 24, padXPx = 9) {
+    ctx.save();
+    const w = ctx.measureText(text).width + padXPx * 2;
+    fillStrokeRoundRect(ctx, cx - w / 2, cy - heightPx / 2, w, heightPx, 6, bgColor, borderColor, 1.35);
+    ctx.fillStyle = textColor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  function buildScientificSkyMap() {
+    fillAnyMissedPanoramaSeams();
+    const captureTime = new Date();
+    state.lastScanDate = captureTime;
+    const ephem = getSolarEphemeris(captureTime);
+    const liveSolarHour = getLocalSolarHour(captureTime, state.lon, ephem.eqTimeMin);
+    const liveSunAngles = getSolarAngles(state.lat, ephem.declDeg, liveSolarHour);
+    const liveSunPt = projectSolarPointToSky(liveSunAngles.az, liveSunAngles.el);
+
+    const monthBands = [
+      { name: 'JUN 21', declTop: 23.44, declBot: 20.15 },
+      { name: 'MAY / JUL', declTop: 20.15, declBot: 11.47 },
+      { name: 'APR / AUG', declTop: 11.47, declBot: 0.0 },
+      { name: 'MAR / SEP', declTop: 0.0, declBot: -11.47 },
+      { name: 'FEB / OCT', declTop: -11.47, declBot: -20.15 },
+      { name: 'JAN / NOV', declTop: -20.15, declBot: -23.44 }
+    ];
+    const monthLines = [
+      { name: 'JUN 21', decl: 23.44 }, { name: 'MAY / JUL', decl: 20.15 },
+      { name: 'APR / AUG', decl: 11.47 }, { name: 'MAR / SEP', decl: 0.0 },
+      { name: 'FEB / OCT', decl: -11.47 }, { name: 'JAN / NOV', decl: -20.15 },
+      { name: 'DEC 21', decl: -23.44 }
+    ];
+
+    finalCtx.clearRect(0, 0, PANO_W, PANO_H);
+    finalCtx.drawImage(state.rawCanvas, 0, 0, PANO_W, PANO_H);
+    finalCtx.fillStyle = 'rgba(3, 8, 18, 0.42)';
+    finalCtx.fillRect(0, 0, PANO_W, PANO_H);
+
+    finalCtx.save();
+    for (let deg = 0; deg <= 180; deg += 30) {
+      const gx = (deg / 180) * PANO_W;
+      finalCtx.strokeStyle = 'rgba(203, 213, 225, 0.22)'; finalCtx.lineWidth = 1.2;
+      finalCtx.beginPath(); finalCtx.moveTo(gx, 88); finalCtx.lineTo(gx, PANO_H - 40); finalCtx.stroke();
+    }
+    for (let gy = 180; gy <= 900; gy += 180) {
+      finalCtx.strokeStyle = 'rgba(203, 213, 225, 0.16)'; finalCtx.lineWidth = 1.1;
+      finalCtx.beginPath(); finalCtx.moveTo(0, gy); finalCtx.lineTo(PANO_W, gy); finalCtx.stroke();
+    }
+    finalCtx.restore();
+
+    const traceSunCorridorPath = ctx => {
+      ctx.beginPath();
+      for (let h = 6; h <= 18; h += 0.2) {
+        const p = projectSolarPointToSky(getSolarAngles(state.lat, 23.44, h).az, Math.max(0, getSolarAngles(state.lat, 23.44, h).el));
+        if (h === 6) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+      }
+      for (let d = 23.44; d >= -23.44; d -= 1.5) {
+        const p = projectSolarPointToSky(getSolarAngles(state.lat, d, 18).az, Math.max(0, getSolarAngles(state.lat, d, 18).el));
+        ctx.lineTo(p.px, p.py);
+      }
+      for (let h = 18; h >= 6; h -= 0.2) {
+        const p = projectSolarPointToSky(getSolarAngles(state.lat, -23.44, h).az, Math.max(0, getSolarAngles(state.lat, -23.44, h).el));
+        ctx.lineTo(p.px, p.py);
+      }
+      for (let d = -23.44; d <= 23.44; d += 1.5) {
+        const p = projectSolarPointToSky(getSolarAngles(state.lat, d, 6).az, Math.max(0, getSolarAngles(state.lat, d, 6).el));
+        ctx.lineTo(p.px, p.py);
+      }
+      ctx.closePath();
+    };
+
+    finalCtx.save();
+    traceSunCorridorPath(finalCtx);
+    finalCtx.clip();
+    finalCtx.filter = 'contrast(1.08) saturate(1.06)';
+    finalCtx.drawImage(state.rawCanvas, 0, 0, PANO_W, PANO_H);
+    finalCtx.filter = 'none';
+
+    monthBands.forEach(band => {
+      const midDecl = (band.declTop + band.declBot) * 0.5;
+      for (let h = 6; h < 18; h += 1) {
+        const style = getIrradianceCellStyle(state.lat, midDecl, h + 0.5);
+        const pTL = projectSolarPointToSky(getSolarAngles(state.lat, band.declTop, h).az, Math.max(0, getSolarAngles(state.lat, band.declTop, h).el));
+        const pTR = projectSolarPointToSky(getSolarAngles(state.lat, band.declTop, h + 1).az, Math.max(0, getSolarAngles(state.lat, band.declTop, h + 1).el));
+        const pBR = projectSolarPointToSky(getSolarAngles(state.lat, band.declBot, h + 1).az, Math.max(0, getSolarAngles(state.lat, band.declBot, h + 1).el));
+        const pBL = projectSolarPointToSky(getSolarAngles(state.lat, band.declBot, h).az, Math.max(0, getSolarAngles(state.lat, band.declBot, h).el));
+        finalCtx.beginPath();
+        finalCtx.moveTo(pTL.px, pTL.py); finalCtx.lineTo(pTR.px, pTR.py);
+        finalCtx.lineTo(pBR.px, pBR.py); finalCtx.lineTo(pBL.px, pBL.py);
+        finalCtx.closePath();
+        finalCtx.fillStyle = style.fill; finalCtx.fill();
+      }
+    });
+
+    [8, 17].forEach(prodHour => {
+      finalCtx.save(); finalCtx.beginPath();
+      for (let d = 23.44; d >= -23.44; d -= 1.0) {
+        const s = getSolarAngles(state.lat, d, prodHour);
+        const p = projectSolarPointToSky(s.az, Math.max(0, s.el));
+        if (d === 23.44) finalCtx.moveTo(p.px, p.py); else finalCtx.lineTo(p.px, p.py);
+      }
+      finalCtx.strokeStyle = '#34d399'; finalCtx.lineWidth = 4.2; finalCtx.stroke(); finalCtx.restore();
+    });
+
+    monthLines.forEach((m, idx) => {
+      finalCtx.beginPath();
+      for (let h = 6; h <= 18; h += 0.2) {
+        const s = getSolarAngles(state.lat, m.decl, h);
+        const p = projectSolarPointToSky(s.az, Math.max(0, s.el));
+        if (h === 6) finalCtx.moveTo(p.px, p.py); else finalCtx.lineTo(p.px, p.py);
+      }
+      finalCtx.strokeStyle = (idx === 0 || idx === 6) ? 'rgba(253, 224, 71, 0.96)' : 'rgba(255, 255, 255, 0.58)';
+      finalCtx.lineWidth = (idx === 0 || idx === 6) ? 2.6 : 1.3; finalCtx.stroke();
+    });
+
+    for (let h = 6; h <= 18; h++) {
+      finalCtx.beginPath();
+      for (let d = 23.44; d >= -23.44; d -= 1.0) {
+        const s = getSolarAngles(state.lat, d, h);
+        const p = projectSolarPointToSky(s.az, Math.max(0, s.el));
+        if (d === 23.44) finalCtx.moveTo(p.px, p.py); else finalCtx.lineTo(p.px, p.py);
+      }
+      finalCtx.strokeStyle = (h === 12) ? 'rgba(253, 224, 71, 0.92)' : 'rgba(255, 255, 255, 0.45)';
+      finalCtx.lineWidth = (h === 12) ? 2.4 : 1.2; finalCtx.stroke();
+    }
+    finalCtx.restore();
+
+    finalCtx.save(); traceSunCorridorPath(finalCtx); finalCtx.strokeStyle = '#fde047'; finalCtx.lineWidth = 3.5; finalCtx.stroke(); finalCtx.restore();
+
+    // Ruler
+    finalCtx.save();
+    finalCtx.fillStyle = 'rgba(6, 13, 26, 0.86)'; finalCtx.fillRect(0, 0, PANO_W, 84);
+    for (let deg = 0; deg <= 180; deg += 1) {
+      const rx = (deg / 180) * PANO_W;
+      const isMajor = deg % 30 === 0, isMed = deg % 10 === 0;
+      finalCtx.strokeStyle = isMajor ? 'rgba(248, 250, 252, 0.92)' : 'rgba(203, 213, 225, 0.45)';
+      finalCtx.lineWidth = isMajor ? 1.8 : 1;
+      finalCtx.beginPath(); finalCtx.moveTo(rx, 80); finalCtx.lineTo(rx, 80 + (isMajor ? 18 : (isMed ? 11 : 6))); finalCtx.stroke();
+      if (isMajor) {
+        finalCtx.textAlign = 'center'; finalCtx.fillStyle = '#f8fafc'; finalCtx.font = '800 18px sans-serif';
+        finalCtx.fillText(`${deg}°`, Math.max(28, Math.min(PANO_W - 28, rx)), 40);
+        if (deg === 0 || deg === 90 || deg === 180) {
+          finalCtx.fillStyle = '#7dd3fc'; finalCtx.font = '800 13px sans-serif';
+          finalCtx.fillText(deg === 0 ? 'EAST' : (deg === 90 ? 'ZENITH' : 'WEST'), Math.max(40, Math.min(PANO_W - 40, rx)), 62);
+        }
+      }
+    }
+    finalCtx.restore();
+
+    // Badges
+    finalCtx.save(); finalCtx.font = '800 14px sans-serif';
+    monthLines.forEach((m, idx) => {
+      const isSol = idx === 0 || idx === 6;
+      const col = isSol ? '#fde047' : '#f8fafc', bdr = isSol ? 'rgba(253, 224, 71, 0.85)' : 'rgba(148, 163, 184, 0.55)';
+      const pE = projectSolarPointToSky(getSolarAngles(state.lat, m.decl, 6).az, Math.max(0, getSolarAngles(state.lat, m.decl, 6).el));
+      drawPillTag(finalCtx, m.name, Math.max(66, pE.px - 48), Math.max(112, Math.min(PANO_H - 64, pE.py)), col, 'rgba(2, 6, 23, 0.94)', bdr, 24, 10);
+      const pW = projectSolarPointToSky(getSolarAngles(state.lat, m.decl, 18).az, Math.max(0, getSolarAngles(state.lat, m.decl, 18).el));
+      drawPillTag(finalCtx, m.name, Math.min(PANO_W - 66, pW.px + 48), Math.max(112, Math.min(PANO_H - 64, pW.py)), col, 'rgba(2, 6, 23, 0.94)', bdr, 24, 10);
+    });
+    const outerDecl = state.lat >= 0 ? -23.44 : 23.44, outerOff = state.lat >= 0 ? 22 : -22;
+    for (let h = 6; h <= 18; h++) {
+      const p = projectSolarPointToSky(getSolarAngles(state.lat, outerDecl, h).az, Math.max(0, getSolarAngles(state.lat, outerDecl, h).el));
+      const isP = h === 8 || h === 17;
+      drawPillTag(finalCtx, h === 12 ? '12 PM' : (h > 12 ? `${h - 12} PM` : `${h} AM`),
+        Math.max(48, Math.min(PANO_W - 48, p.px)), Math.max(108, Math.min(PANO_H - 58, p.py + outerOff)),
+        isP ? '#34d399' : (h === 12 ? '#fde047' : '#ffffff'), 'rgba(2, 6, 23, 0.95)',
+        isP ? 'rgba(52, 211, 153, 0.85)' : (h === 12 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(148, 163, 184, 0.55)'), 24, 9);
+    }
+    finalCtx.restore();
+
+    if (liveSunAngles.el > 0) {
+      const sx = Math.max(24, Math.min(PANO_W - 24, liveSunPt.px));
+      const sy = Math.max(104, Math.min(PANO_H - 56, liveSunPt.py));
+      finalCtx.save();
+      finalCtx.strokeStyle = '#ffffff'; finalCtx.lineWidth = 2.4;
+      finalCtx.beginPath(); finalCtx.arc(sx, sy, 15, 0, Math.PI * 2); finalCtx.stroke();
+      finalCtx.strokeStyle = '#f97316'; finalCtx.lineWidth = 2.0;
+      finalCtx.beginPath(); finalCtx.arc(sx, sy, 21, 0, Math.PI * 2); finalCtx.stroke();
+      finalCtx.font = '800 13.5px sans-serif';
+      drawPillTag(finalCtx, `☀ LIVE SUN`, sx, sy > 155 ? sy - 34 : sy + 34, '#fde047', 'rgba(2, 6, 23, 0.95)', 'rgba(253, 224, 71, 0.85)', 25, 11);
+      finalCtx.restore();
+    }
+
+    let clearW = 0, totalW = 0;
+    const fullImg = rawCtx.getImageData(0, 0, PANO_W, PANO_H).data;
+    for (let d = -23.44; d <= 23.44; d += 3.906) {
+      for (let h = 8; h <= 17; h += 0.5) {
+        const s = getSolarAngles(state.lat, d, h);
+        if (s.el <= 0) continue;
+        const p = projectSolarPointToSky(s.az, s.el);
+        const idx = (Math.max(0, Math.min(PANO_H - 1, Math.round(p.py))) * PANO_W + Math.max(0, Math.min(PANO_W - 1, Math.round(p.px)))) * 4;
+        const w = Math.max(0.1, Math.sin((s.el * Math.PI) / 180));
+        totalW += w;
+        if (!classifySkyPixel(fullImg[idx], fullImg[idx + 1], fullImg[idx + 2]).blocked) clearW += w;
+      }
+    }
+    const openPct = totalW > 0 ? Math.round((clearW / totalW) * 100) : 100;
+    state.lastOpenPct = openPct;
+    const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
+    const latText = `${Math.abs(state.lat).toFixed(6)}° ${ns}`, lonText = `${Math.abs(state.lon).toFixed(6)}° ${ew}`;
+
+    finalCtx.save();
+    fillStrokeRoundRect(finalCtx, 20, 100, 405, 64, 10, 'rgba(2, 6, 23, 0.92)', 'rgba(125, 211, 252, 0.55)', 1.3);
+    finalCtx.fillStyle = '#f8fafc'; finalCtx.font = '700 14.5px sans-serif'; finalCtx.textAlign = 'left';
+    finalCtx.fillText(`LAT: ${latText}  |  LON: ${lonText}`, 34, 125);
+    finalCtx.fillStyle = '#34d399';
+    finalCtx.fillText(`ANNUAL YIELD ACCESS (8–5): ${openPct}%`, 34, 149);
+    finalCtx.restore();
+
+    document.getElementById('resCoords').textContent = `${latText}, ${lonText} (${state.gpsStatus}) • Southern Sky Tilt`;
+    document.getElementById('resSolarScore').textContent = `Yield Access: ${openPct}%`;
+    showScreen('resultScreen');
+  }
+
+  document.getElementById('btnRetake').addEventListener('click', () => {
+    resetCaptureBuffers(); showScreen('captureScreen'); setArSunTrackMode(false);
+  });
+  document.getElementById('btnDownloadMap').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = `SolarDome-180-SkyMap-${state.lat.toFixed(4)}_${state.lon.toFixed(4)}.png`;
+    link.href = state.finalCanvas.toDataURL('image/png'); link.click();
+  });
+
+  /* =========================================================================
+     HIGH-TECH 3D GLASS SOLAR DOME (FRESNEL SHEEN + SPECULAR ARC + GLOW RAILS)
+     ========================================================================= */
+  const domeCanvas = document.getElementById('dome3dCanvas');
+  const dCtx = domeCanvas.getContext('2d');
+  const domeSkyTex = document.createElement('canvas'); domeSkyTex.width = 1024; domeSkyTex.height = 576;
+  const domeSkyTexCtx = domeSkyTex.getContext('2d');
+  const earthDiscTex = document.createElement('canvas'); earthDiscTex.width = 512; earthDiscTex.height = 512;
+  const earthDiscCtx = earthDiscTex.getContext('2d');
+
+  const dome3d = { active: false, yaw: 0.0, pitch: 0.44, zoom: 1.0, povMode: false, fullGlassMode: true, domeOpacity: 0.65, animId: null };
+
+  function prepareDomeSkyTexture() {
+    const TW = domeSkyTex.width, TH = domeSkyTex.height;
+    domeSkyTexCtx.clearRect(0, 0, TW, TH);
+    domeSkyTexCtx.save();
+    domeSkyTexCtx.filter = 'contrast(1.12) saturate(1.10)';
+    domeSkyTexCtx.drawImage(state.rawCanvas, 0, 0, TW, TH);
+    domeSkyTexCtx.filter = 'none';
+    domeSkyTexCtx.restore();
+    domeSkyTexCtx.save();
+    domeSkyTexCtx.globalCompositeOperation = 'lighter';
+    domeSkyTexCtx.globalAlpha = 0.34;
+    domeSkyTexCtx.drawImage(state.finalCanvas, 0, 0, TW, TH);
+    domeSkyTexCtx.restore();
+  }
+
+  function paintProceduralEarthDisc() {
+    const W = earthDiscTex.width, H = earthDiscTex.height, cx = W / 2, cy = H / 2;
+    const g = earthDiscCtx.createRadialGradient(cx, cy, 12, cx, cy, W * 0.5);
+    g.addColorStop(0.0, '#475569'); g.addColorStop(0.45, '#1e293b');
+    g.addColorStop(0.82, '#0f172a'); g.addColorStop(1.0, '#020617');
+    earthDiscCtx.fillStyle = g; earthDiscCtx.fillRect(0, 0, W, H);
+    earthDiscCtx.strokeStyle = 'rgba(56, 189, 248, 0.22)'; earthDiscCtx.lineWidth = 1.5;
+    for (let i = -3; i <= 3; i++) {
+      const off = i * 68;
+      earthDiscCtx.beginPath(); earthDiscCtx.moveTo(0, cy + off); earthDiscCtx.lineTo(W, cy + off); earthDiscCtx.stroke();
+      earthDiscCtx.beginPath(); earthDiscCtx.moveTo(cx + off, 0); earthDiscCtx.lineTo(cx + off, H); earthDiscCtx.stroke();
+    }
+    earthDiscCtx.fillStyle = '#334155'; earthDiscCtx.fillRect(cx - 28, cy - 22, 56, 44);
+    earthDiscCtx.strokeStyle = '#38bdf8'; earthDiscCtx.lineWidth = 2; earthDiscCtx.strokeRect(cx - 28, cy - 22, 56, 44);
+  }
+
+  function buildSiteHorizonTexture(skipExternalTiles = false) {
+    paintProceduralEarthDisc();
+    document.getElementById('domeSatStatus').textContent = '3D SITE HORIZON';
+    if (skipExternalTiles) return;
+    const W = earthDiscTex.width, H = earthDiscTex.height, cx = W / 2, cy = H / 2;
+    const zoom = 17, latRad = (state.lat * Math.PI) / 180, n = Math.pow(2, zoom);
+    const xExact = ((state.lon + 180) / 360) * n;
+    const yExact = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    const xTile = Math.floor(xExact), yTile = Math.floor(yExact);
+    const fracX = xExact - xTile, fracY = yExact - yTile;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const tx = ((xTile + dx) % n + n) % n, ty = yTile + dy;
+        if (ty < 0 || ty >= n) continue;
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${tx}`;
+        img.onload = () => {
+          try {
+            earthDiscCtx.drawImage(img, cx + (dx - fracX) * 256, cy + (dy - fracY) * 256, 256, 256);
+            document.getElementById('domeSatStatus').textContent = 'LIVE SATELLITE EARTH DISC';
+          } catch (_) {}
+        };
+      }
+    }
+  }
+
+  function sphereToWorld(azDeg, elDeg, R) {
+    const az = (azDeg * Math.PI) / 180, el = (elDeg * Math.PI) / 180;
+    return { x: -R * Math.cos(el) * Math.sin(az), y: R * Math.sin(el), z: R * Math.cos(el) * Math.cos(az) };
+  }
+
+  function mapDomeAnglesToSkyTexUV(azDeg, elDeg) {
+    const az = (azDeg * Math.PI) / 180, el = (elDeg * Math.PI) / 180;
+    const vx = Math.cos(el) * Math.sin(az), vy = Math.cos(el) * Math.cos(az), vz = Math.sin(el);
+    const thetaEW = (Math.atan2(vz, vx) * 180) / Math.PI;
+    const thetaNS = (Math.asin(Math.max(-1, Math.min(1, vy))) * 180) / Math.PI;
+    return {
+      u: Math.max(1, Math.min(domeSkyTex.width - 2, (thetaEW / 180) * domeSkyTex.width)),
+      v: Math.max(1, Math.min(domeSkyTex.height - 2, domeSkyTex.height * 0.5 - (thetaNS / 96) * domeSkyTex.height))
+    };
+  }
+
+  function cross3(a, b) { return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }; }
+  function norm3(v) { const l = Math.hypot(v.x, v.y, v.z) || 1e-6; return { x: v.x / l, y: v.y / l, z: v.z / l }; }
+
+  function build3DCamera(W, H, st) {
+    if (st.povMode) {
+      const eye = { x: 0, y: 0.08, z: 0 };
+      const lookPitch = Math.max(0.18, Math.min(1.42, st.pitch + 0.34));
+      const fwd = { x: -Math.cos(lookPitch) * Math.sin(st.yaw), y: Math.sin(lookPitch), z: Math.cos(lookPitch) * Math.cos(st.yaw) };
+      const right = norm3(cross3(fwd, { x: 0, y: 1, z: 0 }));
+      return { eye, fwd, right, up: cross3(right, fwd), focal: Math.min(W, H) * 0.72 * st.zoom, cx: W * 0.5, cy: H * 0.58 };
+    }
+    const dist = 3.0 / st.zoom, target = { x: 0, y: 0.32, z: 0 };
+    const eye = { x: target.x - dist * Math.cos(st.pitch) * Math.sin(st.yaw), y: target.y + dist * Math.sin(st.pitch), z: target.z + dist * Math.cos(st.pitch) * Math.cos(st.yaw) };
+    const fwd = norm3({ x: target.x - eye.x, y: target.y - eye.y, z: target.z - eye.z });
+    const right = norm3(cross3(fwd, { x: 0, y: 1, z: 0 }));
+    return { eye, fwd, right, up: cross3(right, fwd), focal: Math.min(W, H) * 1.16, cx: W * 0.5, cy: H * 0.53 };
+  }
+
+  function project3D(pt, cam) {
+    const dx = pt.x - cam.eye.x, dy = pt.y - cam.eye.y, dz = pt.z - cam.eye.z;
+    const zCam = dx * cam.fwd.x + dy * cam.fwd.y + dz * cam.fwd.z;
+    if (zCam <= 0.05) return null;
+    const scale = cam.focal / zCam;
+    return { sx: cam.cx + (dx * cam.right.x + dy * cam.right.y + dz * cam.right.z) * scale, sy: cam.cy - (dx * cam.up.x + dy * cam.up.y + dz * cam.up.z) * scale, depth: zCam };
+  }
+
+  function drawTexturedTriSafe(ctx, img, p0, p1, p2, uv0, uv1, uv2, alpha) {
+    const denom = (uv0.u - uv2.u) * (uv1.v - uv2.v) - (uv1.u - uv2.u) * (uv0.v - uv2.v);
+    if (Math.abs(denom) < 0.05) return;
+    const mx = (p0.sx + p1.sx + p2.sx) / 3, my = (p0.sy + p1.sy + p2.sy) / 3;
+    const ex = x => x + (x - mx) * 0.025, ey = y => y + (y - my) * 0.025;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.moveTo(ex(p0.sx), ey(p0.sy)); ctx.lineTo(ex(p1.sx), ey(p1.sy)); ctx.lineTo(ex(p2.sx), ey(p2.sy)); ctx.closePath(); ctx.clip();
+    const a = ((p0.sx - p2.sx) * (uv1.v - uv2.v) - (p1.sx - p2.sx) * (uv0.v - uv2.v)) / denom;
+    const b = ((p0.sy - p2.sy) * (uv1.v - uv2.v) - (p1.sy - p2.sy) * (uv0.v - uv2.v)) / denom;
+    const c = ((uv0.u - uv2.u) * (p1.sx - p2.sx) - (uv1.u - uv2.u) * (p0.sx - p2.sx)) / denom;
+    const d = ((uv0.u - uv2.u) * (p1.sy - p2.sy) - (uv1.u - uv2.u) * (p0.sy - p2.sy)) / denom;
+    ctx.transform(a, b, c, d, p2.sx - a * uv2.u - c * uv2.v, p2.sy - b * uv2.u - d * uv2.v);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  function draw3DSceneToContext(ctx, W, H, st) {
+    // Rich sci-fi radial atmosphere
+    const bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.48, 20, W * 0.5, H * 0.52, Math.max(W, H) * 0.7);
+    bgGlow.addColorStop(0.0, 'rgba(14, 116, 144, 0.34)');
+    bgGlow.addColorStop(0.45, 'rgba(15, 23, 42, 0.55)');
+    bgGlow.addColorStop(1.0, 'rgba(2, 5, 14, 1)');
+    ctx.fillStyle = bgGlow; ctx.fillRect(0, 0, W, H);
+
+    const cam = build3DCamera(W, H, st);
+    const R = 1.0;
+
+    // Ground Earth Disc
+    const earthRings = 6, earthSectors = 44, texSize = earthDiscTex.width, earthTris = [];
+    const sampleEarth = (rFrac, azRad) => ({
+      proj: project3D({ x: -R * rFrac * Math.sin(azRad), y: -0.05 * rFrac * rFrac, z: R * rFrac * Math.cos(azRad) }, cam),
+      uv: { u: texSize * (0.5 - 0.48 * rFrac * Math.sin(azRad)), v: texSize * (0.5 - 0.48 * rFrac * Math.cos(azRad)) }
+    });
+    for (let r = 0; r < earthRings; r++) {
+      for (let s = 0; s < earthSectors; s++) {
+        const v00 = sampleEarth(r / earthRings, (s / earthSectors) * Math.PI * 2);
+        const v10 = sampleEarth((r + 1) / earthRings, (s / earthSectors) * Math.PI * 2);
+        const v11 = sampleEarth((r + 1) / earthRings, ((s + 1) / earthSectors) * Math.PI * 2);
+        const v01 = sampleEarth(r / earthRings, ((s + 1) / earthSectors) * Math.PI * 2);
+        if (v00.proj && v10.proj && v11.proj) earthTris.push({ p: [v00.proj, v10.proj, v11.proj], uv: [v00.uv, v10.uv, v11.uv], depth: (v00.proj.depth + v10.proj.depth + v11.proj.depth) / 3 });
+        if (r > 0 && v00.proj && v11.proj && v01.proj) earthTris.push({ p: [v00.proj, v11.proj, v01.proj], uv: [v00.uv, v11.uv, v01.uv], depth: (v00.proj.depth + v11.proj.depth + v01.proj.depth) / 3 });
+      }
+    }
+    earthTris.sort((a, b) => b.depth - a.depth);
+    for (const t of earthTris) drawTexturedTriSafe(ctx, earthDiscTex, t.p[0], t.p[1], t.p[2], t.uv[0], t.uv[1], t.uv[2], 0.98);
+
+    // Compass Bezel Ring
+    for (let deg = 0; deg < 360; deg += 5) {
+      const a0 = (deg * Math.PI) / 180, a1 = ((deg + 5) * Math.PI) / 180;
+      const p0 = project3D({ x: -1.0 * Math.sin(a0), y: -0.05, z: 1.0 * Math.cos(a0) }, cam);
+      const p1 = project3D({ x: -1.16 * Math.sin(a0), y: -0.06, z: 1.16 * Math.cos(a0) }, cam);
+      const p2 = project3D({ x: -1.16 * Math.sin(a1), y: -0.06, z: 1.16 * Math.cos(a1) }, cam);
+      const p3 = project3D({ x: -1.0 * Math.sin(a1), y: -0.05, z: 1.0 * Math.cos(a1) }, cam);
+      if (p0 && p1 && p2 && p3) {
+        ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.lineTo(p3.sx, p3.sy); ctx.closePath();
+        ctx.fillStyle = deg % 10 === 0 ? 'rgba(15, 23, 42, 0.94)' : 'rgba(30, 41, 59, 0.85)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)'; ctx.lineWidth = 0.8; ctx.stroke();
+      }
+      if (deg % 15 === 0) {
+        const tp = project3D({ x: -1.08 * Math.sin(a0), y: -0.05, z: 1.08 * Math.cos(a0) }, cam);
+        if (tp) {
+          ctx.font = deg % 90 === 0 ? '800 12.5px sans-serif' : '700 8.5px monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = deg === 0 ? '#f87171' : (deg === 180 ? '#38bdf8' : (deg % 90 === 0 ? '#fde047' : 'rgba(226,232,240,0.88)'));
+          if (deg === 0 || deg === 90 || deg === 180 || deg === 270 || !st.povMode) {
+            ctx.fillText(deg === 0 ? 'N' : (deg === 90 ? 'E' : (deg === 180 ? 'S' : (deg === 270 ? 'W' : `${deg}°`))), tp.sx, tp.sy);
+          }
+        }
+      }
+    }
+
+    // Sky Glass Hemisphere
+    const elSteps = 12, azSteps = 44, domeQuads = [];
+    for (let ei = 0; ei < elSteps; ei++) {
+      const el0 = (ei / elSteps) * 89.5, el1 = ((ei + 1) / elSteps) * 89.5;
+      for (let ai = 0; ai < azSteps; ai++) {
+        const az0 = (ai / azSteps) * 360, az1 = ((ai + 1) / azSteps) * 360;
+        const p00 = project3D(sphereToWorld(az0, el0, R), cam), p10 = project3D(sphereToWorld(az0, el1, R), cam);
+        const p11 = project3D(sphereToWorld(az1, el1, R), cam), p01 = project3D(sphereToWorld(az1, el0, R), cam);
+        if (!p00 || !p10 || !p11 || !p01) continue;
+        domeQuads.push({
+          p: [p00, p10, p11, p01],
+          uv: [mapDomeAnglesToSkyTexUV(az0, el0), mapDomeAnglesToSkyTexUV(az0, el1), mapDomeAnglesToSkyTexUV(az1, el1), mapDomeAnglesToSkyTexUV(az1, el0)],
+          depth: (p00.depth + p10.depth + p11.depth + p01.depth) * 0.25
+        });
+      }
+    }
+    domeQuads.sort((a, b) => b.depth - a.depth);
+    const glassAlpha = st.fullGlassMode ? st.domeOpacity : 0.16;
+    for (const q of domeQuads) {
+      drawTexturedTriSafe(ctx, domeSkyTex, q.p[0], q.p[1], q.p[2], q.uv[0], q.uv[1], q.uv[2], glassAlpha);
+      drawTexturedTriSafe(ctx, domeSkyTex, q.p[0], q.p[2], q.p[3], q.uv[0], q.uv[2], q.uv[3], glassAlpha);
+    }
+
+    // Specular Glass Dome Fresnel Sheen & Highlight
+    if (!st.povMode) {
+      const centerP = project3D({ x: 0, y: 0.35, z: 0 }, cam);
+      if (centerP) {
+        const radiusPx = Math.min(W, H) * 0.34 * st.zoom;
+        const sheen = ctx.createRadialGradient(centerP.sx - radiusPx * 0.28, centerP.sy - radiusPx * 0.42, radiusPx * 0.05, centerP.sx, centerP.sy, radiusPx * 1.15);
+        sheen.addColorStop(0.0, 'rgba(224, 242, 254, 0.22)');
+        sheen.addColorStop(0.45, 'rgba(56, 189, 248, 0.05)');
+        sheen.addColorStop(0.88, 'rgba(56, 189, 248, 0.16)');
+        sheen.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+        ctx.save();
+        ctx.fillStyle = sheen;
+        ctx.beginPath(); ctx.arc(centerP.sx, centerP.sy, radiusPx * 1.15, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Glowing Structural Dome Ribs & Solar Track Rails
+    drawGlassDomeRibsAndSolarRails(ctx, cam, R, st);
+  }
+
+  function render3DSolarDome() {
+    if (!dome3d.active) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = domeCanvas.clientWidth || window.innerWidth, H = domeCanvas.clientHeight || window.innerHeight;
+    if (domeCanvas.width !== Math.round(W * dpr) || domeCanvas.height !== Math.round(H * dpr)) {
+      domeCanvas.width = Math.round(W * dpr); domeCanvas.height = Math.round(H * dpr);
+    }
+    dCtx.save(); dCtx.scale(dpr, dpr); dCtx.clearRect(0, 0, W, H);
+    draw3DSceneToContext(dCtx, W, H, dome3d);
+    dCtx.restore();
+    dome3d.animId = requestAnimationFrame(render3DSolarDome);
+  }
+
+  function drawGlassDomeRibsAndSolarRails(ctx, cam, R, st) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.6)'; ctx.shadowBlur = 6;
+    ctx.beginPath();
+    let started = false;
+    for (let deg = 0; deg <= 360; deg += 4) {
+      const p = project3D(sphereToWorld(deg, 0, R), cam);
+      if (!p) continue;
+      if (!started) { ctx.moveTo(p.sx, p.sy); started = true; } else ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.92)'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    [30, 60].forEach(el => {
+      ctx.beginPath(); let s = false;
+      for (let deg = 0; deg <= 360; deg += 6) {
+        const p = project3D(sphereToWorld(deg, el, R), cam);
+        if (!p) continue;
+        if (!s) { ctx.moveTo(p.sx, p.sy); s = true; } else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.24)'; ctx.lineWidth = 1.1; ctx.stroke();
+    });
+
+    [0, 90].forEach(az => {
+      ctx.beginPath(); let s = false;
+      for (let el = 0; el <= 180; el += 4) {
+        const p = project3D(sphereToWorld(el <= 90 ? az : (az + 180) % 360, el <= 90 ? el : 180 - el, R), cam);
+        if (!p) continue;
+        if (!s) { ctx.moveTo(p.sx, p.sy); s = true; } else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.34)'; ctx.lineWidth = 1.2; ctx.stroke();
+    });
+
+    // Glowing solar corridor
+    ctx.beginPath(); let rS = false;
+    for (let h = 4.5; h <= 19.5; h += 0.25) {
+      const s = getSolarAngles(state.lat, 23.44, h); if (s.el < 0) continue;
+      const p = project3D(sphereToWorld(s.az, s.el, R * 1.003), cam); if (!p) continue;
+      if (!rS) { ctx.moveTo(p.sx, p.py || p.sy); rS = true; } else ctx.lineTo(p.sx, p.sy);
+    }
+    for (let h = 19.5; h >= 4.5; h -= 0.25) {
+      const s = getSolarAngles(state.lat, -23.44, h); if (s.el < 0) continue;
+      const p = project3D(sphereToWorld(s.az, s.el, R * 1.003), cam); if (!p) continue;
+      ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.closePath(); ctx.fillStyle = 'rgba(251, 191, 36, 0.11)'; ctx.fill();
+
+    [
+      { decl: 23.44, col: '#fde047', lw: 3.2, label: 'JUN 21' },
+      { decl: 0.0, col: '#f8fafc', lw: 1.9, label: 'EQUINOX' },
+      { decl: -23.44, col: '#fde047', lw: 3.2, label: 'DEC 21 (SOUTH)' }
+    ].forEach((arc, idx) => {
+      ctx.beginPath(); let stL = false, noonPt = null;
+      for (let h = 4.5; h <= 19.5; h += 0.2) {
+        const s = getSolarAngles(state.lat, arc.decl, h); if (s.el < 0) continue;
+        const p = project3D(sphereToWorld(s.az, s.el, R * 1.005), cam); if (!p) continue;
+        if (!stL) { ctx.moveTo(p.sx, p.sy); stL = true; } else ctx.lineTo(p.sx, p.sy);
+        if (Math.abs(h - 12.0) < 0.12) noonPt = p;
+      }
+      ctx.strokeStyle = arc.col; ctx.lineWidth = arc.lw; ctx.stroke();
+      if (noonPt && !st.povMode) {
+        ctx.font = '800 9.5px sans-serif';
+        drawPillTag(ctx, arc.label, noonPt.sx, noonPt.sy + (idx === 0 ? -12 : (idx === 2 ? 12 : 0)), arc.col, 'rgba(2, 6, 23, 0.94)', arc.col, 17, 6);
+      }
+    });
+
+    [{ hr: 8, lbl: '8 AM' }, { hr: 17, lbl: '5 PM' }].forEach(b => {
+      ctx.beginPath(); let stL = false, midPt = null;
+      for (let d = -23.44; d <= 23.44; d += 1.5) {
+        const s = getSolarAngles(state.lat, d, b.hr); if (s.el < 0) continue;
+        const p = project3D(sphereToWorld(s.az, s.el, R * 1.006), cam); if (!p) continue;
+        if (!stL) { ctx.moveTo(p.sx, p.sy); stL = true; } else ctx.lineTo(p.sx, p.sy);
+        if (Math.abs(d) < 1.0) midPt = p;
+      }
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3.5; ctx.stroke();
+      if (midPt && !st.povMode) {
+        ctx.font = '800 9.5px sans-serif';
+        drawPillTag(ctx, b.lbl, midPt.sx, midPt.sy, '#34d399', 'rgba(2, 6, 23, 0.94)', '#34d399', 17, 6);
+      }
+    });
+
+    const now = new Date(), ephem = getSolarEphemeris(now);
+    const liveSun = getSolarAngles(state.lat, ephem.declDeg, getLocalSolarHour(now, state.lon, ephem.eqTimeMin));
+    if (liveSun.el > 0) {
+      const sunPt = project3D(sphereToWorld(liveSun.az, liveSun.el, R * 1.01), cam);
+      if (sunPt) {
+        const glow = ctx.createRadialGradient(sunPt.sx, sunPt.sy, 2, sunPt.sx, sunPt.sy, 32);
+        glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        glow.addColorStop(0.3, 'rgba(253, 224, 71, 0.95)');
+        glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sunPt.sx, sunPt.sy, 32, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* =========================================================================
+     REPORT & DOME CONTROLS
+     ========================================================================= */
+  function generateSolarEngineeringReport() {
+    try {
+      let cleanOnly = false;
+      try { earthDiscCtx.getImageData(0, 0, 1, 1); } catch (_) { cleanOnly = true; }
+      if (cleanOnly) paintProceduralEarthDisc();
+
+      const repCanvas = document.createElement('canvas'); repCanvas.width = 1800; repCanvas.height = 1480;
+      const rCtx = repCanvas.getContext('2d');
+      rCtx.fillStyle = '#050b18'; rCtx.fillRect(0, 0, 1800, 1480);
+
+      const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
+      const gpsText = `${Math.abs(state.lat).toFixed(6)}° ${ns}, ${Math.abs(state.lon).toFixed(6)}° ${ew}`;
+      fillStrokeRoundRect(rCtx, 28, 22, 1744, 94, 16, '#0b1528', 'rgba(56, 189, 248, 0.45)', 2);
+      rCtx.fillStyle = '#38bdf8'; rCtx.font = '800 28px sans-serif'; rCtx.textAlign = 'left';
+      rCtx.fillText('SOLARDOME 180° — SITE SHADING & IRRADIANCE REPORT', 54, 62);
+      rCtx.fillStyle = '#e2e8f0'; rCtx.font = '600 18px monospace';
+      rCtx.fillText(`GPS: ${gpsText}  •  ANNUAL ACCESS (8–5): ${state.lastOpenPct}%`, 54, 96);
+
+      rCtx.drawImage(state.finalCanvas, 40, 150, 1020, 560);
+      const offDome = document.createElement('canvas'); offDome.width = 660; offDome.height = 560;
+      draw3DSceneToContext(offDome.getContext('2d'), 660, 560, { yaw: state.lat >= 0 ? 0.36 : 2.78, pitch: 0.72, zoom: 1.04, povMode: false, fullGlassMode: true, domeOpacity: 0.72 });
+      rCtx.drawImage(offDome, 1100, 150);
+
+      state.lastReportCanvas = repCanvas;
+      state.lastReportFilename = `SolarDome-Report-${state.lat.toFixed(4)}_${state.lon.toFixed(4)}.png`;
+      document.getElementById('reportPreviewImg').src = repCanvas.toDataURL('image/png');
+      document.getElementById('reportModal').classList.add('active');
+      if (!cleanOnly) buildSiteHorizonTexture(false);
+    } catch (err) { alert('Report error: ' + err.message); }
+  }
+
+  function triggerBlobDownload(canvas) {
+    const filename = state.lastReportFilename || 'SolarDome-Report.png';
+    if (canvas.toBlob) {
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob), link = document.createElement('a');
+        link.href = url; link.download = filename; document.body.appendChild(link); link.click();
+        document.body.removeChild(link); setTimeout(() => URL.revokeObjectURL(url), 15000);
+      }, 'image/png');
+    }
+  }
+
+  document.getElementById('btnShareReport').addEventListener('click', () => state.lastReportCanvas && triggerBlobDownload(state.lastReportCanvas));
+  document.getElementById('btnDownloadReportFile').addEventListener('click', () => state.lastReportCanvas && triggerBlobDownload(state.lastReportCanvas));
+  document.getElementById('btnCloseRepTop').addEventListener('click', () => document.getElementById('reportModal').classList.remove('active'));
+  document.getElementById('btnCloseRepBot').addEventListener('click', () => document.getElementById('reportModal').classList.remove('active'));
+
+  function open3DSolarDome() {
+    prepareDomeSkyTexture(); buildSiteHorizonTexture(false);
+    const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
+    document.getElementById('domeCoordLine').textContent = `LAT: ${Math.abs(state.lat).toFixed(6)}° ${ns} | LON: ${Math.abs(state.lon).toFixed(6)}° ${ew}`;
+    document.getElementById('domeTiltLine').textContent = `SUN TRACK TILT: ${Math.abs(state.lat).toFixed(1)}° ${state.lat >= 0 ? 'SOUTH' : 'NORTH'} | PEAK: 8 AM – 5 PM`;
+    document.getElementById('domeAccessBadge').textContent = `${state.lastOpenPct}% Access`;
+    dome3d.povMode = false; dome3d.fullGlassMode = true; dome3d.yaw = state.lat >= 0 ? 0.0 : Math.PI; dome3d.pitch = 0.44; dome3d.zoom = 1.0;
+    syncDomeDockButtons(); dome3d.active = true; showScreen('dome3dScreen');
+    if (dome3d.animId) cancelAnimationFrame(dome3d.animId);
+    dome3d.animId = requestAnimationFrame(render3DSolarDome);
+  }
+
+  function syncDomeDockButtons() {
+    document.getElementById('btnDomeOrbit').classList.toggle('active', !dome3d.povMode);
+    document.getElementById('btnDomePov').classList.toggle('active', dome3d.povMode);
+    document.getElementById('btnDomeFullSky').classList.toggle('active', dome3d.fullGlassMode);
+  }
+
+  document.getElementById('btnViewDome').addEventListener('click', open3DSolarDome);
+  document.getElementById('btnDomeBack').addEventListener('click', () => { dome3d.active = false; if (dome3d.animId) cancelAnimationFrame(dome3d.animId); showScreen('resultScreen'); });
+  document.getElementById('btnDomeOrbit').addEventListener('click', () => { dome3d.povMode = false; dome3d.pitch = 0.44; syncDomeDockButtons(); });
+  document.getElementById('btnDomePov').addEventListener('click', () => { dome3d.povMode = true; dome3d.yaw = state.lat >= 0 ? Math.PI : 0; dome3d.pitch = 0.38; syncDomeDockButtons(); });
+  document.getElementById('btnDomeFullSky').addEventListener('click', () => { dome3d.fullGlassMode = !dome3d.fullGlassMode; syncDomeDockButtons(); });
+  document.getElementById('btnDomeZoomIn').addEventListener('click', () => { dome3d.zoom = Math.min(2.6, dome3d.zoom * 1.22); });
+  document.getElementById('btnDomeZoomOut').addEventListener('click', () => { dome3d.zoom = Math.max(0.55, dome3d.zoom / 1.22); });
+  document.getElementById('btnDomeReset').addEventListener('click', () => { dome3d.povMode = false; dome3d.fullGlassMode = true; dome3d.yaw = state.lat >= 0 ? 0.0 : Math.PI; dome3d.pitch = 0.44; dome3d.zoom = 1.0; syncDomeDockButtons(); });
+  document.getElementById('btnGenerateReport').addEventListener('click', generateSolarEngineeringReport);
+
+  const opacitySlider = document.getElementById('domeOpacitySlider');
+  opacitySlider.addEventListener('input', () => {
+    const val = parseInt(opacitySlider.value, 10);
+    dome3d.domeOpacity = val / 100;
+    document.getElementById('domeOpacityVal').textContent = `${val}%`;
+  });
+
+  let domeDragging = false, dLastX = 0, dLastY = 0;
+  domeCanvas.addEventListener('pointerdown', e => { domeDragging = true; dLastX = e.clientX; dLastY = e.clientY; });
+  window.addEventListener('pointermove', e => {
+    if (!domeDragging || !dome3d.active) return;
+    dome3d.yaw += (e.clientX - dLastX) * 0.0075;
+    dome3d.pitch = Math.max(0.08, Math.min(1.48, dome3d.pitch + (e.clientY - dLastY) * 0.0065));
+    dLastX = e.clientX; dLastY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { domeDragging = false; });
+})();
+</script>
+</body>
+</html>
